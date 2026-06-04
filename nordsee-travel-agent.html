@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nordsee Reiseberater</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --sand: #f5efe6;
+    --dune: #e8d9c4;
+    --sea: #2c6e7f;
+    --sea-light: #4a9bb0;
+    --sea-dark: #1a4a58;
+    --foam: #e8f4f8;
+    --ink: #1a1a1a;
+    --mist: #7a8f96;
+    --gold: #c49a3c;
+    --sunset: #d4875a;
+    --grass: #5a7a4a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--sand);
+    color: var(--ink);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background texture */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 80% 60% at 20% 10%, rgba(44,110,127,0.08) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 40% at 80% 90%, rgba(196,154,60,0.06) 0%, transparent 50%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wave-header {
+    background: linear-gradient(135deg, var(--sea-dark) 0%, var(--sea) 50%, var(--sea-light) 100%);
+    padding: 48px 24px 80px;
+    position: relative;
+    overflow: hidden;
+    text-align: center;
+  }
+
+  .wave-header::after {
+    content: '';
+    position: absolute;
+    bottom: -2px;
+    left: -5%;
+    width: 110%;
+    height: 60px;
+    background: var(--sand);
+    border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  }
+
+  .wave-header::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+    opacity: 0.5;
+  }
+
+  .header-content {
+    position: relative;
+    z-index: 1;
+  }
+
+  .header-icon {
+    font-size: 48px;
+    margin-bottom: 12px;
+    animation: float 3s ease-in-out infinite;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+
+  .header-title {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(28px, 5vw, 42px);
+    color: white;
+    letter-spacing: -0.5px;
+    line-height: 1.2;
+  }
+
+  .header-subtitle {
+    color: rgba(255,255,255,0.75);
+    font-size: 15px;
+    font-weight: 300;
+    margin-top: 8px;
+    letter-spacing: 0.5px;
+  }
+
+  .trip-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 100px;
+    padding: 6px 16px;
+    font-size: 13px;
+    color: rgba(255,255,255,0.9);
+    margin-top: 16px;
+    backdrop-filter: blur(8px);
+  }
+
+  /* Chat area */
+  .chat-container {
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 0 16px 120px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .messages {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding-top: 24px;
+  }
+
+  /* Message bubbles */
+  .msg {
+    display: flex;
+    gap: 12px;
+    animation: slideIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    opacity: 0;
+    transform: translateY(16px);
+  }
+
+  @keyframes slideIn {
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .msg.user {
+    flex-direction: row-reverse;
+  }
+
+  .avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    margin-top: 2px;
+  }
+
+  .avatar.agent {
+    background: linear-gradient(135deg, var(--sea), var(--sea-light));
+    box-shadow: 0 4px 12px rgba(44,110,127,0.3);
+  }
+
+  .avatar.user {
+    background: linear-gradient(135deg, var(--gold), var(--sunset));
+    box-shadow: 0 4px 12px rgba(196,154,60,0.3);
+  }
+
+  .bubble {
+    max-width: calc(100% - 60px);
+    padding: 14px 18px;
+    border-radius: 18px;
+    font-size: 14.5px;
+    line-height: 1.65;
+    position: relative;
+  }
+
+  .msg.agent .bubble {
+    background: white;
+    border-radius: 4px 18px 18px 18px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.07), 0 1px 3px rgba(0,0,0,0.05);
+  }
+
+  .msg.user .bubble {
+    background: linear-gradient(135deg, var(--sea), var(--sea-dark));
+    color: white;
+    border-radius: 18px 4px 18px 18px;
+    box-shadow: 0 2px 12px rgba(44,110,127,0.25);
+  }
+
+  /* Typed indicator */
+  .typing {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 14px 18px;
+    background: white;
+    border-radius: 4px 18px 18px 18px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+    width: fit-content;
+  }
+
+  .typing span {
+    width: 7px;
+    height: 7px;
+    background: var(--sea-light);
+    border-radius: 50%;
+    animation: bounce 1.3s ease-in-out infinite;
+  }
+
+  .typing span:nth-child(2) { animation-delay: 0.15s; }
+  .typing span:nth-child(3) { animation-delay: 0.3s; }
+
+  @keyframes bounce {
+    0%, 60%, 100% { transform: translateY(0); opacity: 0.5; }
+    30% { transform: translateY(-6px); opacity: 1; }
+  }
+
+  /* Accommodation cards */
+  .cards-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+    margin-top: 16px;
+  }
+
+  .accom-card {
+    background: white;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+    border: 1px solid rgba(0,0,0,0.06);
+    transition: transform 0.2s, box-shadow 0.2s;
+    cursor: pointer;
+  }
+
+  .accom-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 28px rgba(0,0,0,0.12);
+  }
+
+  .card-header {
+    padding: 16px 18px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .card-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 17px;
+    color: var(--sea-dark);
+    line-height: 1.3;
+  }
+
+  .card-location {
+    font-size: 12px;
+    color: var(--mist);
+    margin-top: 3px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .price-badge {
+    background: var(--foam);
+    border: 1px solid rgba(44,110,127,0.15);
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-size: 12px;
+    color: var(--sea);
+    font-weight: 500;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .card-body {
+    padding: 0 18px 16px;
+  }
+
+  .card-desc {
+    font-size: 13px;
+    color: #555;
+    line-height: 1.6;
+    margin-bottom: 12px;
+  }
+
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11.5px;
+    padding: 3px 9px;
+    border-radius: 100px;
+    font-weight: 500;
+  }
+
+  .tag.green { background: rgba(90,122,74,0.1); color: var(--grass); }
+  .tag.blue { background: var(--foam); color: var(--sea); }
+  .tag.gold { background: rgba(196,154,60,0.1); color: var(--gold); }
+  .tag.red { background: rgba(212,135,90,0.1); color: var(--sunset); }
+
+  .card-footer {
+    padding: 12px 18px;
+    border-top: 1px solid var(--dune);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .seal-badge {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    color: var(--mist);
+  }
+
+  .btn-card {
+    background: var(--sea);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 7px 14px;
+    font-size: 12.5px;
+    font-family: 'DM Sans', sans-serif;
+    cursor: pointer;
+    transition: background 0.2s;
+    font-weight: 500;
+  }
+
+  .btn-card:hover { background: var(--sea-dark); }
+
+  /* Rating stars */
+  .stars {
+    color: var(--gold);
+    font-size: 13px;
+    letter-spacing: 1px;
+  }
+
+  /* Match score */
+  .match-bar {
+    height: 4px;
+    background: var(--dune);
+    border-radius: 2px;
+    margin-top: 8px;
+    overflow: hidden;
+  }
+
+  .match-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--sea-light), var(--sea));
+    border-radius: 2px;
+    transition: width 1s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .match-label {
+    font-size: 11px;
+    color: var(--mist);
+    margin-top: 4px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  /* Input area */
+  .input-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: rgba(245,239,230,0.92);
+    backdrop-filter: blur(16px);
+    border-top: 1px solid var(--dune);
+    padding: 14px 16px 20px;
+    z-index: 100;
+  }
+
+  .input-wrap {
+    max-width: 780px;
+    margin: 0 auto;
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+  }
+
+  .input-box {
+    flex: 1;
+    background: white;
+    border: 1.5px solid var(--dune);
+    border-radius: 14px;
+    padding: 12px 16px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14.5px;
+    color: var(--ink);
+    resize: none;
+    max-height: 120px;
+    min-height: 48px;
+    line-height: 1.5;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    outline: none;
+  }
+
+  .input-box:focus {
+    border-color: var(--sea-light);
+    box-shadow: 0 0 0 3px rgba(44,110,127,0.1);
+  }
+
+  .input-box::placeholder { color: #b0b9bc; }
+
+  .send-btn {
+    width: 48px;
+    height: 48px;
+    background: linear-gradient(135deg, var(--sea), var(--sea-dark));
+    border: none;
+    border-radius: 12px;
+    color: white;
+    font-size: 20px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: transform 0.15s, box-shadow 0.15s;
+    box-shadow: 0 4px 12px rgba(44,110,127,0.35);
+  }
+
+  .send-btn:hover { transform: scale(1.05); box-shadow: 0 6px 16px rgba(44,110,127,0.4); }
+  .send-btn:active { transform: scale(0.97); }
+  .send-btn:disabled { opacity: 0.5; cursor: default; transform: none; }
+
+  /* Quick suggestion chips */
+  .suggestions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+
+  .chip {
+    background: white;
+    border: 1.5px solid var(--dune);
+    border-radius: 100px;
+    padding: 6px 14px;
+    font-size: 13px;
+    font-family: 'DM Sans', sans-serif;
+    color: var(--sea-dark);
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+
+  .chip:hover {
+    background: var(--foam);
+    border-color: var(--sea-light);
+    color: var(--sea);
+  }
+
+  /* Info blocks */
+  .info-block {
+    background: var(--foam);
+    border-left: 3px solid var(--sea-light);
+    border-radius: 0 10px 10px 0;
+    padding: 12px 15px;
+    margin-top: 12px;
+    font-size: 13.5px;
+    color: var(--sea-dark);
+    line-height: 1.6;
+  }
+
+  .section-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 16px;
+    color: var(--sea-dark);
+    margin-bottom: 8px;
+    font-style: italic;
+  }
+
+  ul.tips { padding-left: 18px; }
+  ul.tips li { margin-bottom: 5px; font-size: 13.5px; }
+
+  /* Divider */
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 8px 0;
+    color: var(--mist);
+    font-size: 12px;
+  }
+  .divider::before, .divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--dune);
+  }
+
+  .highlight {
+    background: rgba(44,110,127,0.08);
+    border-radius: 4px;
+    padding: 1px 5px;
+    color: var(--sea-dark);
+    font-weight: 500;
+  }
+
+  strong { font-weight: 500; }
+
+  /* Search link */
+  .search-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--sea);
+    font-size: 13px;
+    text-decoration: none;
+    border-bottom: 1px dashed rgba(44,110,127,0.4);
+    transition: color 0.2s;
+  }
+  .search-link:hover { color: var(--sea-dark); }
+
+  @media (max-width: 600px) {
+    .wave-header { padding: 36px 20px 70px; }
+    .bubble { font-size: 13.5px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wave-header">
+  <div class="header-content">
+    <div class="header-icon">⚓</div>
+    <h1 class="header-title">Nordsee Reiseberater</h1>
+    <p class="header-subtitle">Ihr persönlicher Urlaubsassistent für die Nordseeküste</p>
+    <div class="trip-badge">
+      🗓️ 17.08.2026 · 10 Nächte · 2 Erw. + 2 Kinder · Ferienhof
+    </div>
+  </div>
+</div>
+
+<div class="chat-container">
+  <div class="messages" id="messages"></div>
+</div>
+
+<div class="input-bar">
+  <div class="input-wrap">
+    <div style="flex:1">
+      <div class="suggestions" id="suggestions"></div>
+      <div style="display:flex;gap:10px;align-items:flex-end;">
+        <textarea class="input-box" id="userInput" placeholder="Fragen stellen, Wünsche präzisieren…" rows="1"></textarea>
+        <button class="send-btn" id="sendBtn" onclick="sendMessage()">➤</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const TRIP = {
+  dates: "17.08.–27.08.2026",
+  nights: 10,
+  adults: 2,
+  children: [4, 6],
+  region: "Nordsee",
+  type: "Ferienhof / Bauernhof",
+  wishes: ["Robbenbeobachtung", "Whirlpool oder Hallenbad", "luxuriös", "familienfreundlich"]
+};
+
+const SYSTEM = `Du bist ein deutschsprachiger, erfahrener Reiseberater spezialisiert auf Familienurlaub an der deutschen Nordseeküste. 
+
+Aktuelle Reisedaten: ${JSON.stringify(TRIP)}
+
+Deine Aufgabe: Hilf der Familie, die perfekte Unterkunft an der Nordsee zu finden. 
+- Ferienhöfe, Bauernhöfe, Resthöfe, Landgüter an der Nordsee
+- Robbenbeobachtung (Helgoland, Eiderstedt, Dithmarschen, Schleswig-Holstein, Ostfriesland)
+- Whirlpool, Hallenbad, Wellnessbereich in der Unterkunft oder sehr nah
+- Luxuriöses Ambiente, aber ländlich/authentisch
+- Geeignet für Kinder 4+6 Jahre
+
+WICHTIG – Unterkunftsempfehlungen:
+Gib IMMER strukturierte JSON-Daten für die Unterkunftskarten zurück, wenn du konkrete Unterkünfte empfiehlst.
+Format: Antworte mit normalem Text UND einem JSON-Block am Ende für Karten:
+CARDS_JSON:[{"name":"...","location":"...","type":"...","priceRange":"...","stars":5,"matchScore":95,"description":"...","tags":["Whirlpool","Bauernhof","Robben in der Nähe"],"tagTypes":["blue","green","blue"],"sealSpot":"...","bookingHint":"...","link":"..."}]
+
+Zeige 2-4 konkrete, echte oder realistische Empfehlungen. Sei konkret mit Ortsnamen, Preisrahmen, Besonderheiten.
+Bleib freundlich, herzlich und kenntnisreich. Stelle Rückfragen wenn nötig.`;
+
+let history = [];
+let isTyping = false;
+
+// Initial chips
+const initialChips = [
+  "Schleswig-Holstein Ferienhof 🌾",
+  "Ostfriesische Inseln 🏝️",
+  "Budget: bis 3.000€",
+  "Robben auf Helgoland 🦭",
+  "Mit eigenem Pool ♨️"
+];
+
+function renderChips(chips) {
+  const el = document.getElementById('suggestions');
+  el.innerHTML = '';
+  chips.forEach(c => {
+    const btn = document.createElement('button');
+    btn.className = 'chip';
+    btn.textContent = c;
+    btn.onclick = () => {
+      document.getElementById('userInput').value = c;
+      sendMessage();
+    };
+    el.appendChild(btn);
+  });
+}
+
+function addMessage(role, content, animate = true) {
+  const msgs = document.getElementById('messages');
+  const isUser = role === 'user';
+
+  const div = document.createElement('div');
+  div.className = `msg ${isUser ? 'user' : 'agent'}`;
+  div.style.animationDelay = animate ? '0ms' : '0ms';
+
+  const avatar = document.createElement('div');
+  avatar.className = `avatar ${isUser ? 'user' : 'agent'}`;
+  avatar.textContent = isUser ? '👤' : '⚓';
+
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+
+  if (!isUser && content.includes('CARDS_JSON:')) {
+    const parts = content.split('CARDS_JSON:');
+    const textPart = parts[0].trim();
+    let jsonStr = parts[1].trim();
+
+    bubble.innerHTML = formatText(textPart);
+
+    // Parse cards
+    try {
+      const cards = JSON.parse(jsonStr);
+      const grid = document.createElement('div');
+      grid.className = 'cards-grid';
+      cards.forEach(card => {
+        grid.appendChild(makeCard(card));
+      });
+      bubble.appendChild(grid);
+    } catch(e) {
+      // skip card render
+    }
+  } else if (!isUser) {
+    bubble.innerHTML = formatText(content);
+  } else {
+    bubble.textContent = content;
+  }
+
+  div.appendChild(avatar);
+  div.appendChild(bubble);
+  msgs.appendChild(div);
+
+  setTimeout(() => msgs.lastElementChild.scrollIntoView({ behavior: 'smooth', block: 'end' }), 100);
+}
+
+function formatText(text) {
+  return text
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/`(.+?)`/g, '<span class="highlight">$1</span>')
+    .replace(/\n\n/g, '<br><br>')
+    .replace(/\n/g, '<br>')
+    .replace(/^### (.+)$/gm, '<div class="section-title">$1</div>');
+}
+
+function makeCard(c) {
+  const card = document.createElement('div');
+  card.className = 'accom-card';
+
+  const stars = '★'.repeat(c.stars || 4) + '☆'.repeat(5 - (c.stars || 4));
+  const match = c.matchScore || 85;
+
+  const tagsHtml = (c.tags || []).map((t, i) => {
+    const type = (c.tagTypes || [])[i] || 'blue';
+    return `<span class="tag ${type}">${t}</span>`;
+  }).join('');
+
+  card.innerHTML = `
+    <div class="card-header">
+      <div>
+        <div class="card-name">${c.name}</div>
+        <div class="card-location">📍 ${c.location}</div>
+        <div class="stars">${stars}</div>
+      </div>
+      <div class="price-badge">${c.priceRange}</div>
+    </div>
+    <div class="card-body">
+      <div class="card-desc">${c.description}</div>
+      <div class="tags">${tagsHtml}</div>
+      <div class="match-label"><span>Passgenauigkeit</span><span>${match}%</span></div>
+      <div class="match-bar"><div class="match-fill" style="width:${match}%"></div></div>
+    </div>
+    <div class="card-footer">
+      <div class="seal-badge">🦭 Robben: ${c.sealSpot || 'in der Nähe'}</div>
+      <button class="btn-card" onclick="askAbout('${c.name}')">Mehr erfahren</button>
+    </div>
+  `;
+  return card;
+}
+
+function showTyping() {
+  const msgs = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = 'msg agent';
+  div.id = 'typing-indicator';
+
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar agent';
+  avatar.textContent = '⚓';
+
+  const typing = document.createElement('div');
+  typing.className = 'typing';
+  typing.innerHTML = '<span></span><span></span><span></span>';
+
+  div.appendChild(avatar);
+  div.appendChild(typing);
+  msgs.appendChild(div);
+  div.scrollIntoView({ behavior: 'smooth', block: 'end' });
+}
+
+function hideTyping() {
+  const el = document.getElementById('typing-indicator');
+  if (el) el.remove();
+}
+
+function askAbout(name) {
+  document.getElementById('userInput').value = `Erzähl mir mehr über "${name}" – gibt es aktuelle Verfügbarkeiten und wie ist die Buchung am besten?`;
+  sendMessage();
+}
+
+async function sendMessage() {
+  if (isTyping) return;
+  const input = document.getElementById('userInput');
+  const text = input.value.trim();
+  if (!text) return;
+
+  input.value = '';
+  input.style.height = 'auto';
+  document.getElementById('suggestions').innerHTML = '';
+
+  addMessage('user', text);
+  history.push({ role: 'user', content: text });
+
+  isTyping = true;
+  document.getElementById('sendBtn').disabled = true;
+  showTyping();
+
+  try {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1800,
+        system: SYSTEM,
+        messages: history
+      })
+    });
+
+    const data = await response.json();
+    const reply = data.content?.[0]?.text || 'Entschuldigung, ich konnte keine Antwort generieren.';
+
+    hideTyping();
+    addMessage('assistant', reply);
+    history.push({ role: 'assistant', content: reply });
+
+    // Suggest follow-ups based on context
+    const followUps = getFollowUps(reply);
+    if (followUps.length) renderChips(followUps);
+
+  } catch (err) {
+    hideTyping();
+    addMessage('assistant', '⚠️ Es gab einen Verbindungsfehler. Bitte versuche es erneut.');
+  }
+
+  isTyping = false;
+  document.getElementById('sendBtn').disabled = false;
+}
+
+function getFollowUps(reply) {
+  if (reply.includes('CARDS_JSON')) {
+    return ['Preise vergleichen 💶', 'Andere Region zeigen 🗺️', 'Direkt buchen – wie? 📞', 'Bewertungen & Erfahrungen?'];
+  }
+  if (reply.toLowerCase().includes('whirlpool') || reply.toLowerCase().includes('wellness')) {
+    return ['Auch mit Sauna? 🧖', 'Indoor-Pool wichtig', 'Outdoor-Pool reicht'];
+  }
+  return ['Mehr Details 🔍', 'Alternative Unterkunft', 'Aktivitäten für Kinder 🧒'];
+}
+
+// Auto-resize textarea
+document.getElementById('userInput').addEventListener('input', function() {
+  this.style.height = 'auto';
+  this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+});
+
+document.getElementById('userInput').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+});
+
+// Initial greeting
+async function init() {
+  renderChips(initialChips);
+  showTyping();
+
+  await new Promise(r => setTimeout(r, 800));
+
+  const greeting = `**Willkommen an Bord! 🌊**
+
+Schön, dass Sie Ihren Nordsee-Familienurlaub mit mir planen! Ich habe Ihre Reisedaten bereits notiert:
+
+📅 **Reisezeitraum:** 17.–27. August 2026 (10 Nächte)
+👨‍👩‍👧‍👦 **Reisegruppe:** 2 Erwachsene + 2 Kinder (4 & 6 Jahre)
+🏡 **Unterkunftstyp:** Ferienhof / Bauernhof
+🦭 **Highlight-Wunsch:** Robbenbeobachtung
+♨️ **Wellness:** Whirlpool, Hallenbad o.ä.
+⭐ **Stil:** Luxuriös & hochwertig
+
+Ich empfehle Ihnen gleich einige **erstklassige Optionen** – aber lassen Sie mich zuerst fragen: **Haben Sie eine Präferenz für eine bestimmte Region?**
+
+Zum Beispiel:
+• **Schleswig-Holstein** (Eiderstedt, Dithmarschen) – ideal für Robben und Nationalpark Wattenmeer
+• **Ostfriesland / Nordseeküste Niedersachsen** – ruhiger, mehr Weite
+• **Nordseeinseln** (Sylt, Föhr, Amrum) – exklusiver, per Fähre erreichbar
+
+Oder soll ich einfach loslegen und Ihnen die **besten Treffer quer durch die Region** zeigen? 🌾`;
+
+  hideTyping();
+  addMessage('assistant', greeting, true);
+  history.push({ role: 'assistant', content: greeting });
+}
+
+init();
+</script>
+</body>
+</html>
